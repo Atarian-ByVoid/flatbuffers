@@ -1,0 +1,81 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '3.5.5'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.flatbuffers'
+version = '0.0.1-SNAPSHOT'
+description = 'Demo project for Spring Boot'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+	developmentOnly 'org.springframework.boot:spring-boot-devtools'
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    implementation 'com.google.flatbuffers:flatbuffers-java:25.2.10'
+	implementation 'com.google.code.gson:gson:2.11.0' // Para JSON
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+    implementation 'org.jfree:jfreechart:1.5.4'
+
+}
+
+// Task Gradle para gerar classes Java a partir de arquivos FlatBuffers (.fbs)
+tasks.register("generateFlatBuffers", Exec) {
+    // Desabilitado por padrão. Habilite manualmente quando precisar gerar novamente as classes.
+    enabled = true 
+
+    // Diretório onde estão os arquivos de schema FlatBuffers (.fbs)
+    def schemaDir = file('src/main/resources/flatbuffers')
+
+    // Diretório onde serão geradas as classes Java
+    def outputDir = file('src/main/java')
+
+    // Define que a task será executada apenas se houver arquivos .fbs no diretório schemaDir
+    inputs.files(fileTree(dir: schemaDir, include: '**/*.fbs'))
+    outputs.dir(outputDir)
+
+    // Antes da execução da task, garante que o diretório de saída exista
+    doFirst {
+        outputDir.mkdirs()
+    }
+
+    // Lista todos os arquivos .fbs encontrados no diretório de schemas
+    def schemaFiles = fileTree(dir: schemaDir, include: '**/*.fbs').files
+
+    if (schemaFiles.empty) {
+        // Caso não encontre nenhum arquivo .fbs, informa no log e mantém a task desabilitada
+        logger.lifecycle("Nenhum arquivo .fbs encontrado em ${schemaDir}")
+        enabled = false
+    } else {
+        // Se encontrar arquivos, define o comando para gerar as classes Java usando o compilador flatc
+        // --java: gera código Java
+        // -o: define o diretório de saída
+        // + arquivos .fbs a serem processados
+        commandLine = ['flatc', '--java', '-o', outputDir.absolutePath] + schemaFiles*.absolutePath
+    }
+}
+
+// Configuração da task compileJava para depender da generateFlatBuffers, 
+// apenas se ela estiver habilitada (enabled = true).
+tasks.named("compileJava").configure {
+    if (tasks.findByName("generateFlatBuffers")?.enabled) {
+        dependsOn("generateFlatBuffers")
+    }
+}
+
+
+tasks.named('test') {
+	useJUnitPlatform()
+}

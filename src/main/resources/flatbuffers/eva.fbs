@@ -1,0 +1,10 @@
+namespace com.flatbuffers;
+
+table Pilot {
+  id:int;
+  name:string;
+  evaUnit:string;
+  syncRate:float;
+}
+
+root_type Pilot;
